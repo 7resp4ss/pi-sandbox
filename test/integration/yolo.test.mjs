@@ -7,13 +7,13 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { listen, project } from "./support.mjs";
+import { cli, fixtures, listen, project } from "../support.mjs";
 
 const args = ["--no-session", "--provider", "scripted", "--model", "probe"];
 
 function fixture(t) {
   const p = project(t);
-  copyFileSync(join(import.meta.dirname, "fixtures/scenario.ts"), join(p.cwd, "scenario.ts"));
+  copyFileSync(join(fixtures, "scenario.ts"), join(p.cwd, "scenario.ts"));
   writeFileSync(join(p.agent, "sandbox.json"), JSON.stringify({
     extensions: ["./scenario.ts"], network: { model: false },
   }));
@@ -107,7 +107,7 @@ test("yolo ignores sandbox rules and respects the model tool selection", async (
 test("RPC abort and worker shutdown stop active host Bash process groups", { timeout: 30000 }, async (t) => {
   const { root, cwd, agent } = fixture(t);
   const worker = spawn(process.execPath, [
-    join(import.meta.dirname, "../dist/cli.js"), "--yolo", "--", ...args, "--mode", "rpc", "--no-tools",
+    cli, "--yolo", "--", ...args, "--mode", "rpc", "--no-tools",
   ], { cwd, env: { PATH: process.env.PATH, HOME: root, PI_CODING_AGENT_DIR: agent } });
   t.after(() => { if (worker.exitCode === null) worker.kill(); });
   const closed = once(worker, "close");

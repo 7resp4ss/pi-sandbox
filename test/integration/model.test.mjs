@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import test from "node:test";
 import { zstdDecompressSync } from "node:zlib";
-import { authorize, readProfile, startRelay } from "../dist/model.js";
-import { listen, project } from "./support.mjs";
+import { authorize, readProfile, startRelay } from "../../dist/launcher/model.js";
+import { cli, fixtures, listen, project, repo } from "../support.mjs";
 
 test("only exact inference routes and authentication headers may use the host key", () => {
   const model = { id: "test", endpoint: new URL("https://api.example.org/v1"), placeholder: "token" };
@@ -106,7 +106,7 @@ async function localProviders(t, root, ...hosts) {
   });
   const port = await listen(t, proxy);
   const env = {
-    NODE_OPTIONS: "--import=" + new URL("./fixtures/loopback.mjs", import.meta.url).href,
+    NODE_OPTIONS: "--import=" + new URL("../fixtures/loopback.mjs", import.meta.url).href,
     NODE_EXTRA_CA_CERTS: cert,
     HTTPS_PROXY: "http://127.0.0.1:" + port,
   };
@@ -127,7 +127,7 @@ test("ordinary pi with the sandbox plugin can stream without sharing host creden
     JSON.stringify({
       defaultProvider: "zai-coding-cn",
       defaultModel: "glm-5.3",
-      extensions: [join(import.meta.dirname, "../dist/extension.js")],
+      extensions: [join(repo, "dist/extension.js")],
     }),
   );
   writeFileSync(
@@ -220,7 +220,7 @@ test("one Pi session lists and switches built-ins, gateways and OAuth without ex
     '}',
   ].join("\n"));
   const child = spawn(process.execPath, [
-    join(import.meta.dirname, "../dist/cli.js"), "--", "--mode", "rpc", "--no-session",
+    cli, "--", "--mode", "rpc", "--no-session",
     "--provider", "zai-coding-cn", "--model", "glm-5.3", "-e", "./observe.ts",
   ], {
     cwd,
@@ -293,7 +293,7 @@ test("one Pi session lists and switches built-ins, gateways and OAuth without ex
 test("a native subagent can use a different authorized provider from its parent", async (t) => {
   const { root, agent, cwd, profile } = project(t);
   const { env, received } = await localProviders(t, root, "child.invalid");
-  copyFileSync(join(import.meta.dirname, "fixtures/scenario.ts"), join(cwd, "scenario.ts"));
+  copyFileSync(join(fixtures, "scenario.ts"), join(cwd, "scenario.ts"));
   writeFileSync(join(agent, "settings.json"), JSON.stringify({
     subagents: { defaultModel: "child/probe", defaultExtensions: ["untrusted"] },
   }));

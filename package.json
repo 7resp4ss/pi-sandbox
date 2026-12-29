@@ -27,16 +27,17 @@
     ]
   },
   "files": [
-    "dist/*.js",
+    "dist/**/*.js",
     "examples/read-only.json",
     "examples/workspace-write.json",
     "examples/subagents.json"
   ],
   "scripts": {
-    "build": "tsc && node -e \"for(const name of ['cli', 'inside']) require('node:fs').chmodSync('dist/'+name+'.js', 0o755)\"",
-    "test": "node --test test/*.test.mjs",
+    "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "tsc && node -e \"for(const name of ['cli', 'pi/main']) require('node:fs').chmodSync('dist/'+name+'.js', 0o755)\"",
+    "test": "node --test \"test/**/*.test.mjs\"",
     "check": "npm run build && npm test",
-    "prepack": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && npm run build"
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@anthropic-ai/sandbox-runtime": "0.0.84",

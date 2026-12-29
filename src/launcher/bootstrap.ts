@@ -1,15 +1,15 @@
 import { realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { dist, entries } from "../entrypoints.ts";
 
-const dist = dirname(fileURLToPath(import.meta.url));
 const management = new Set(["install", "remove", "uninstall", "list", "update", "config"]);
 
 function ownExtension(value: string) {
   if (value === "npm:@7resp4ss/pi-sandbox") return true;
   try {
     const path = realpathSync(value.startsWith("file://") ? fileURLToPath(value) : value);
-    return path === dirname(dist) || path === join(dist, "extension.js");
+    return path === dirname(dist) || path === entries.extension;
   } catch {
     return false;
   }
@@ -93,7 +93,7 @@ export function bootstrap() {
   } catch {
     return false;
   }
-  if (entry === join(dist, "inside.js")) return true;
+  if (entry === entries.pi) return true;
   if (
     !/\/pi-coding-agent\/dist\/(?:bundle\/)?cli\.js$/.test(entry) &&
     !/\/packages\/coding-agent\/(?:src\/cli\.ts|dist\/(?:bundle\/)?cli\.js)$/.test(entry)
@@ -105,7 +105,7 @@ export function bootstrap() {
     if (!process.execve || !["darwin", "linux"].includes(process.platform))
       throw new Error("Requires the Node.js Pi CLI on macOS or Linux with process.execve");
     const node = process.execPath;
-    process.execve(node, [node, join(dist, "cli.js"), ...args], process.env);
+    process.execve(node, [node, entries.cli, ...args], process.env);
   } catch (error) {
     // A thrown extension error is recoverable to Pi. Do not let the CLI
     // continue as an ordinary, unsandboxed agent after a failed handoff.

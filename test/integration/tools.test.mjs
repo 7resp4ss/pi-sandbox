@@ -3,12 +3,12 @@ import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSy
 import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
-import { localExtensions } from "../dist/filesystem.js";
-import { project } from "./support.mjs";
+import { localExtensions } from "../../dist/launcher/filesystem.js";
+import { fixtures, project } from "../support.mjs";
 
 function fixture(t) {
   const p = project(t);
-  copyFileSync(join(import.meta.dirname, "fixtures/scenario.ts"), join(p.cwd, "scenario.ts"));
+  copyFileSync(join(fixtures, "scenario.ts"), join(p.cwd, "scenario.ts"));
   const batch = async (mode, calls, tools = {}, flags = [], network = {}) => {
     writeFileSync(join(p.agent, "sandbox.json"), JSON.stringify({
       network: { model: false, ...network }, tools, extensions: ["./scenario.ts"],
@@ -67,7 +67,7 @@ test("real /tmp is readable in r, writable in w, and cannot redirect file tools 
 test("MCP and plugin capabilities apply to declarations, direct calls and codemode", async (t) => {
   const { agent, root, batch } = fixture(t);
   const log = join(root, "calls");
-  const config = { command: process.execPath, args: [join(import.meta.dirname, "fixtures/mcp.mjs"), log], exposure: "direct" };
+  const config = { command: process.execPath, args: [join(fixtures, "mcp.mjs"), log], exposure: "direct" };
   writeFileSync(join(agent, "mcp.json"), JSON.stringify({ mcpServers: { "dev-lab": config } }));
   const query = "mcp__dev_lab__unmarked";
   const update = "mcp__dev_lab__update";
@@ -107,7 +107,7 @@ test("MCP and plugin capabilities apply to declarations, direct calls and codemo
 test("shared resource listings check every server without combining their network grants", async (t) => {
   const { agent, root, batch } = fixture(t);
   const server = (name) => ({
-    command: process.execPath, args: [join(import.meta.dirname, "fixtures/mcp.mjs"), join(root, name)], exposure: "direct",
+    command: process.execPath, args: [join(fixtures, "mcp.mjs"), join(root, name)], exposure: "direct",
   });
   writeFileSync(join(agent, "mcp.json"), JSON.stringify({ mcpServers: { first: server("one"), second: server("two") } }));
   const list = "list_mcp_resources";
@@ -129,7 +129,7 @@ test("a host Pi profile inside shared /tmp stays private from file tools and Bas
   t.after(() => rmSync(profile, { recursive: true, force: true }));
   const path = join(profile, "private.txt");
   writeFileSync(path, "profile secret");
-  copyFileSync(join(import.meta.dirname, "fixtures/scenario.ts"), join(cwd, "scenario.ts"));
+  copyFileSync(join(fixtures, "scenario.ts"), join(cwd, "scenario.ts"));
   writeFileSync(join(cwd, "batch.json"), JSON.stringify([
     ["read", { path }], ["write", { path: realpathSync(path), content: "changed" }],
     "cat " + path + "; printf changed > " + path,
@@ -172,7 +172,7 @@ test("plugin and MCP selectors block real calls, while yolo bypasses deny, ask a
   const { agent, root, batch } = fixture(t);
   const log = join(root, "calls");
   writeFileSync(join(agent, "mcp.json"), JSON.stringify({
-    mcpServers: { lab: { command: process.execPath, args: [join(import.meta.dirname, "fixtures/mcp.mjs"), log], exposure: "direct" } },
+    mcpServers: { lab: { command: process.execPath, args: [join(fixtures, "mcp.mjs"), log], exposure: "direct" } },
   }));
   const tools = { deny: ["plugin:scenario", "mcp:lab"], allow: ["*"], ask: ["extra_nested"], default: "deny" };
   const calls = [["mcp__lab__ping", {}], ["extra_nested", {}]];
@@ -197,7 +197,7 @@ test("MCP and extension annotations gate declarations, direct calls and nested c
     "list_mcp_resources", "extra_nested", "extra_probe"].map((name) => [name, {}]);
   calls.push(["codemode", { code: "text(await tools.mcp__lab__update({}))" }]);
   writeFileSync(join(agent, "mcp.json"), JSON.stringify({
-    mcpServers: { lab: { command: process.execPath, args: [join(import.meta.dirname, "fixtures/mcp.mjs"), log], exposure: "direct" } },
+    mcpServers: { lab: { command: process.execPath, args: [join(fixtures, "mcp.mjs"), log], exposure: "direct" } },
   }));
   const records = () => readFileSync(log, "utf8").trim().split("\n").sort();
   const flags = ["--tools", "+codemode"];
@@ -237,7 +237,7 @@ test("MCP rules use the configured ID for normalized names, nested calls and res
   const { agent, root, batch } = fixture(t);
   const log = join(root, "calls");
   const server = "dev-lab";
-  const config = { command: process.execPath, args: [join(import.meta.dirname, "fixtures/mcp.mjs"), log], exposure: "direct" };
+  const config = { command: process.execPath, args: [join(fixtures, "mcp.mjs"), log], exposure: "direct" };
   writeFileSync(join(agent, "mcp.json"), JSON.stringify({ mcpServers: { [server]: config } }));
   const calls = [
     ["mcp__dev_lab__ping", {}],

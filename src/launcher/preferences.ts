@@ -3,7 +3,7 @@ import { lstatSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { readJson, type Policy } from "./config.ts";
+import { readJson, type Policy } from "../policy/config.ts";
 
 const level = z.enum(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
 const name = z.string().min(1).max(512).regex(/^[^\x00-\x1f\x7f]+$/);

@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } fr
 import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { project } from "./support.mjs";
+import { cli, fixtures, project, repo } from "../support.mjs";
 
 const available = spawnSync("tmux", ["-V"]).status === 0;
 const interactive = { skip: available ? false : "interactive regression requires tmux" };
@@ -19,18 +19,18 @@ function launch(t, flags = [], launcher = ["--workspace-write"], tui = "regular"
   t.after(() => spawnSync("tmux", [...command, "kill-server"], { env }));
 
   for (const name of ["scenario.ts", "mode-probe.ts"])
-    copyFileSync(join(import.meta.dirname, "fixtures", name), join(cwd, name));
+    copyFileSync(join(fixtures, name), join(cwd, name));
   writeFileSync(join(cwd, "batch.json"), JSON.stringify([["get_context_remaining", {}]]));
   const config = {
     network: { model: false, allowedDomains: ["example.org"] },
     tools: { deny: ["edit"] },
-    extensions: ["pi-token-budget", "pi-subagents"].map((name) => join(import.meta.dirname, "../node_modules", name)),
+    extensions: ["pi-token-budget", "pi-subagents"].map((name) => join(repo, "node_modules", name)),
   };
   const model = configure ? configure(agent, config) : ["--provider", "scripted", "--model", "probe"];
   writeFileSync(join(agent, "sandbox.json"), JSON.stringify(config));
   const start = () => tmux(
     "new-session", "-d", "-s", "test", "-x", "148", "-y", "50", "-c", cwd,
-    process.execPath, join(import.meta.dirname, "../dist/cli.js"),
+    process.execPath, cli,
     ...launcher, "--", "--no-approve", "--tui-mode", tui, ...model,
     ...flags,
     "-e", "./scenario.ts", "-e", "./mode-probe.ts",

@@ -2,8 +2,12 @@ import { execFile } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
+
+export const repo = dirname(import.meta.dirname);
+export const fixtures = join(import.meta.dirname, "fixtures");
+export const cli = join(repo, "dist/cli.js");
 
 export function project(t) {
   // Sibling paths in these tests must be outside both grants, including on Linux.
@@ -21,7 +25,7 @@ export function project(t) {
     (args, env = {}, input) => {
       const result = promisify(execFile)(
         process.execPath,
-        [join(import.meta.dirname, "..", script), ...args],
+        [script, ...args],
         {
           cwd,
           timeout: 30000,
@@ -41,9 +45,9 @@ export function project(t) {
     };
   return {
     root, cwd, agent,
-    run: runner("dist/cli.js"),
-    pi: runner("node_modules/.bin/pi"),
-    profile: runner("test/fixtures/profile.mjs"),
+    run: runner(cli),
+    pi: runner(join(repo, "node_modules/.bin/pi")),
+    profile: runner(join(fixtures, "profile.mjs")),
   };
 }
 

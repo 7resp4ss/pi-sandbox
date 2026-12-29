@@ -6,11 +6,11 @@ import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
-import { classify, pathTag, publishActivity, readActivity, summary } from "../dist/activity.js";
-import { install } from "../dist/extension.js";
-import { parseConfig } from "../dist/config.js";
-import { corroborated, observeShell } from "../dist/shell.js";
-import { project } from "./support.mjs";
+import { classify, pathTag, publishActivity, readActivity, summary } from "../../dist/runtime/activity.js";
+import { install } from "../../dist/extension.js";
+import { parseConfig } from "../../dist/policy/config.js";
+import { corroborated, observeShell } from "../../dist/runtime/shell.js";
+import { project } from "../support.mjs";
 
 test("only report write events and proxy denials with platform-specific wording", () => {
   const read = (line) => classify(line, "/control", "darwin");

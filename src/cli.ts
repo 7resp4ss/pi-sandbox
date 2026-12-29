@@ -14,14 +14,15 @@ import {
 import { constants, homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { SandboxManager as runtime, SandboxRuntimeConfigSchema } from "@anthropic-ai/sandbox-runtime";
-import { publishActivity } from "./activity.ts";
-import { expandPath, forMode, parseOptions, type Policy } from "./config.ts";
-import { childPath, dist, filesystem, hostPath, localExtensions, workspaceAccess } from "./filesystem.ts";
-import { warning } from "./mode-switch.ts";
-import type { Launch } from "./tool-client.ts";
-import { describe } from "./status.ts";
-import { contains } from "./paths.ts";
-import { readProfile, startRelay } from "./model.ts";
+import { entries } from "./entrypoints.ts";
+import { childPath, filesystem, hostPath, localExtensions, workspaceAccess } from "./launcher/filesystem.ts";
+import { readProfile, startRelay } from "./launcher/model.ts";
+import { warning } from "./pi/mode-switch.ts";
+import { expandPath, forMode, parseOptions, type Policy } from "./policy/config.ts";
+import { contains } from "./policy/paths.ts";
+import { publishActivity } from "./runtime/activity.ts";
+import type { Launch } from "./runtime/client.ts";
+import { describe } from "./ui/status.ts";
 
 const help = [
   "Usage: pi-sandbox [sandbox options] [--] [pi arguments]",
@@ -132,8 +133,7 @@ export async function run(args: string[], launcher?: LauncherProfile) {
       writeFileSync(join(profile, "models.json"), JSON.stringify({ providers: relay.providers }));
     }
     writeFileSync(join(profile, "auth.json"), JSON.stringify(relay?.auth ?? {}));
-    const entry = join(dist, "inside.js");
-    symlinkSync(entry, join(bin, "pi"));
+    symlinkSync(entries.pi, join(bin, "pi"));
 
     // Pi may already have downloaded its two file-search helpers.
     const helpers: string[] = [];
@@ -179,7 +179,7 @@ export async function run(args: string[], launcher?: LauncherProfile) {
     const env: NodeJS.ProcessEnv = {
       PATH: childPath(bin), HOME: home, SHELL: "/bin/bash", GIT_CONFIG_NOSYSTEM: "1", TMPDIR: temp,
       PI_CODING_AGENT_DIR: join(home, ".pi", "agent"), PI_OFFLINE: "1", NODE_USE_ENV_PROXY: "1",
-      PI_SANDBOX_NODE: process.execPath, PI_SANDBOX_ENTRY: join(dist, "tool-worker.js"),
+      PI_SANDBOX_NODE: process.execPath, PI_SANDBOX_ENTRY: entries.worker,
       PI_SANDBOX_CONTROL: control,
     };
     for (const key of ["TERM", "TERM_PROGRAM", "COLORTERM", "LANG", "LC_ALL", "LC_CTYPE", "NO_COLOR", "TZ"]) {
@@ -202,7 +202,7 @@ export async function run(args: string[], launcher?: LauncherProfile) {
     const port = runtime.getProxyPort();
     const token = runtime.getProxyAuthToken();
     const proxy = port && token ? "http://srt:" + token + "@127.0.0.1:" + port : undefined;
-    return await supervise([process.execPath, entry], {
+    return await supervise([process.execPath, entries.pi], {
       ...hostEnv, TMPDIR: profile,
       PI_CODING_AGENT_DIR: profile, PI_SUBAGENT_PI_BINARY: join(bin, "pi"),
       PI_CODING_AGENT_SESSION_DIR: policy.sessions, PI_OFFLINE: "1",

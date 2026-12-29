@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { workspacePreferences } from "../dist/preferences.js";
-import { readProfile } from "../dist/model.js";
-import { project } from "./support.mjs";
+import { workspacePreferences } from "../../dist/launcher/preferences.js";
+import { readProfile } from "../../dist/launcher/model.js";
+import { project } from "../support.mjs";
 
 const policy = { modelHosts: { one: "one.invalid", two: "two.invalid" }, distribution: "custom" };
 const read = path => JSON.parse(readFileSync(path, "utf8"));

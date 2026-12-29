@@ -9,7 +9,7 @@ import type { Provider } from "@earendil-works/pi-ai";
 import { getEnvApiKey } from "@earendil-works/pi-ai/compat";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { z } from "zod";
-import { readJson } from "./config.ts";
+import { readJson } from "../policy/config.ts";
 import { userPreferences } from "./preferences.ts";
 
 // Copy preferences, never the user's package list, commands, credentials or trust decisions.

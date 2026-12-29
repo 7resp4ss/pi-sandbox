@@ -8,7 +8,7 @@ import {
   createWriteToolDefinition, type AgentToolResult, type BashOperations, type ExtensionAPI, type ExtensionToolContext,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { expandPath, type Mode, type Policy } from "./config.ts";
+import { expandPath, type Mode, type Policy } from "../policy/config.ts";
 
 export function builtins(cwd: string, host?: NodeJS.ProcessEnv): ToolDefinition<any, any>[] {
   const options = {

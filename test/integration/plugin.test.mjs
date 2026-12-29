@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import test from "node:test";
-import { project } from "./support.mjs";
+import { fixtures, project, repo } from "../support.mjs";
 
-const plugin = dirname(import.meta.dirname);
-const entry = join(plugin, "dist/extension.js");
+const entry = join(repo, "dist/extension.js");
 const defaults = { defaultProvider: "scripted", defaultModel: "probe" };
 const prompt = "SHELL_BATCH_FIXTURE";
 
 function fixture(t) {
   const projectDir = project(t);
   const { cwd, agent, root } = projectDir;
-  copyFileSync(join(import.meta.dirname, "fixtures/scenario.ts"), join(cwd, "scenario.ts"));
+  copyFileSync(join(fixtures, "scenario.ts"), join(cwd, "scenario.ts"));
   mkdirSync(join(cwd, "lib/config"), { recursive: true });
   writeFileSync(join(cwd, "lib/local.txt"), "CHECK-local");
   writeFileSync(join(cwd, "lib/config/.env"), "CHECK-secret");
@@ -35,8 +34,8 @@ function fixture(t) {
 test("pi install enables ordinary pi, piped stdin, -p and -c with a per-workspace session", async (t) => {
   const { cwd, agent, root, pi, settings, config } = fixture(t);
   writeFileSync(settings, JSON.stringify(defaults));
-  await pi(["install", plugin]);
-  assert.ok((await pi(["list"])).stdout.includes(plugin));
+  await pi(["install", repo]);
+  assert.ok((await pi(["list"])).stdout.includes(repo));
   writeFileSync(config, JSON.stringify({ extensions: ["./scenario.ts"], network: { model: false } }));
   const { stdout } = await pi([], {}, prompt + "\n");
   const { rows, tools: initialTools } = JSON.parse(stdout);
@@ -70,8 +69,8 @@ test("pi install enables ordinary pi, piped stdin, -p and -c with a per-workspac
   for (const name of initialTools) assert.ok(restored.includes(name), name);
   assert.equal(readFileSync(join(cwd, "shell-result"), "utf8"), "done");
   assert.equal(existsSync(join(root, "imported")), true);
-  await pi(["remove", plugin]);
-  assert.ok(!(await pi(["list"])).stdout.includes(plugin));
+  await pi(["remove", repo]);
+  assert.ok(!(await pi(["list"])).stdout.includes(repo));
 });
 
 test("read-only hides explicitly selected shells and preserves tool exclusions on resume", async (t) => {
@@ -96,7 +95,7 @@ test("read-only hides explicitly selected shells and preserves tool exclusions o
 
 test("pi --sandbox yolo grants all tools host access only for this launch", async (t) => {
   const { cwd, root, pi, agent, settings, config } = fixture(t);
-  copyFileSync(join(import.meta.dirname, "fixtures/mode-probe.ts"), join(cwd, "mode-probe.ts"));
+  copyFileSync(join(fixtures, "mode-probe.ts"), join(cwd, "mode-probe.ts"));
   writeFileSync(settings, JSON.stringify({ ...defaults, extensions: [entry] }));
   writeFileSync(config, JSON.stringify({
     extensions: ["./scenario.ts", "./mode-probe.ts"], network: { model: false },
@@ -166,7 +165,7 @@ test("one-off pi -ne -e loads the sandbox before an explicit tool extension", as
   const result = await pi([
     "-ne",
     "-e",
-    plugin,
+    repo,
     "--sandbox",
     "r",
     "-e",

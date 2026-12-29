@@ -15,9 +15,9 @@ import { createServer } from "node:net";
 import { createServer as httpServer } from "node:http";
 import { join } from "node:path";
 import test from "node:test";
-import { project, listen } from "./support.mjs";
+import { cli, fixtures, listen, project, repo } from "../support.mjs";
 
-const scenario = join(import.meta.dirname, "fixtures", "scenario.ts");
+const scenario = join(fixtures, "scenario.ts");
 const invocation = ["--no-session", "--provider", "scripted", "--model", "probe", "-p", "run"];
 
 test("a custom profile in read-only mode retains authorized research and hides denied tools", async (t) => {
@@ -89,7 +89,7 @@ function redirect(t, flags, input = "") {
   try {
     const child = spawnSync(
       process.execPath,
-      [join(import.meta.dirname, "../dist/cli.js"), "--read-only", "--no-network", ...flags],
+      [cli, "--read-only", "--no-network", ...flags],
       {
         cwd,
         timeout: 30000,
@@ -241,7 +241,7 @@ test("pi-subagents loads the sandbox hook in its independent foreground SDK sess
   writeFileSync(
     join(agent, "sandbox.json"),
     JSON.stringify({
-      extensions: [join(import.meta.dirname, "../node_modules/pi-subagents")],
+      extensions: [join(repo, "node_modules/pi-subagents")],
       network: { model: false },
     }),
   );

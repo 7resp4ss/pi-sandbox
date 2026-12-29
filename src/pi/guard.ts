@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { install } from "./extension.ts";
-import { readActivity } from "./activity.ts";
-import type { Policy } from "./config.ts";
+import { install } from "../extension.ts";
+import type { Policy } from "../policy/config.ts";
+import { decisions } from "../policy/tools.ts";
+import { readActivity } from "../runtime/activity.ts";
+import { registerTools } from "../runtime/client.ts";
 import { configureProxy, readMode, type SwitchMode } from "./mode-switch.ts";
-import { registerTools } from "./tool-client.ts";
-import { decisions } from "./tool-policy.ts";
 
 const control = process.env.PI_SANDBOX_CONTROL;
 if (!control || process.env.SANDBOX_RUNTIME)

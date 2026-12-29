@@ -4,12 +4,12 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { fetch, getGlobalDispatcher, setGlobalDispatcher } from "undici";
-import { registerRequiredChildExtensions, requiredChildren } from "../dist/child-extensions.js";
-import { forMode, parseOptions } from "../dist/config.js";
-import { install } from "../dist/extension.js";
-import { overview, updateStatus } from "../dist/status.js";
-import { configureProxy, modeSwitcher, readMode, sessionModes } from "../dist/mode-switch.js";
-import { listen, project } from "./support.mjs";
+import { registerRequiredChildExtensions, requiredChildren } from "../../dist/pi/child-extensions.js";
+import { forMode, parseOptions } from "../../dist/policy/config.js";
+import { install } from "../../dist/extension.js";
+import { overview, updateStatus } from "../../dist/ui/status.js";
+import { configureProxy, modeSwitcher, readMode, sessionModes } from "../../dist/pi/mode-switch.js";
+import { listen, project } from "../support.mjs";
 
 test("switching restores the trusted grants and preserves explicit denials", () => {
   const { config } = parseOptions(

@@ -4,10 +4,9 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FilesystemConfig } from "@anthropic-ai/sandbox-runtime";
-import { expandPath, type Config } from "./config.ts";
-import { contains, dataPath, environmentFile, metadata } from "./paths.ts";
-
-export const dist = dirname(fileURLToPath(import.meta.url));
+import { dist } from "../entrypoints.ts";
+import { expandPath, type Config } from "../policy/config.ts";
+import { contains, dataPath, environmentFile, metadata } from "../policy/paths.ts";
 
 // Use the pinned Pi parser so flag values and literal prompts after -- keep
 // their CLI meaning. Import only the parser and path helpers in the launcher.

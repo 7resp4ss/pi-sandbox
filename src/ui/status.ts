@@ -1,10 +1,10 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import type { Policy } from "./config.ts";
-import { summary, type Snapshot } from "./activity.ts";
-import type { SwitchMode } from "./mode-switch.ts";
+import type { SwitchMode } from "../pi/mode-switch.ts";
+import type { Policy } from "../policy/config.ts";
+import { dataPath } from "../policy/paths.ts";
+import { inspectTools, shellDecision } from "../policy/tools.ts";
+import { summary, type Snapshot } from "../runtime/activity.ts";
 import { clean, review } from "./review.ts";
-import { dataPath } from "./paths.ts";
-import { inspectTools, shellDecision } from "./tool-policy.ts";
 
 export const missing = "No OS sandbox. Start the Node.js Pi CLI with the pi-sandbox extension enabled.";
 

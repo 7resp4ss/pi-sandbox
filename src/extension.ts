@@ -1,16 +1,16 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { decide, type Policy } from "./config.ts";
-import type { SwitchMode } from "./mode-switch.ts";
-import { summary, type Activity, type Snapshot } from "./activity.ts";
-import type { Dispatch } from "./tool-client.ts";
-import { decisions, inspectTools, shellDecision } from "./tool-policy.ts";
-import { fileRule, fileTools } from "./paths.ts";
-import { bootstrap } from "./bootstrap.ts";
-import { approve } from "./review.ts";
-import { guidance, missing, registerSandbox, updateStatus } from "./status.ts";
+import { bootstrap } from "./launcher/bootstrap.ts";
+import type { SwitchMode } from "./pi/mode-switch.ts";
+import { decide, type Policy } from "./policy/config.ts";
+import { fileRule, fileTools } from "./policy/paths.ts";
+import { decisions, inspectTools, shellDecision } from "./policy/tools.ts";
+import { summary, type Activity, type Snapshot } from "./runtime/activity.ts";
+import type { Dispatch } from "./runtime/client.ts";
+import { approve } from "./ui/review.ts";
+import { guidance, missing, registerSandbox, updateStatus } from "./ui/status.ts";
 
 export { decide };
-export { describe } from "./status.ts";
+export { describe } from "./ui/status.ts";
 
 export function install(
   pi: ExtensionAPI,

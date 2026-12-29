@@ -1,8 +1,8 @@
 import { basename, dirname, extname } from "node:path";
 import type { ExtensionAPI, ToolInfo } from "@earendil-works/pi-coding-agent";
-import { childGuardPath } from "./child-extensions.ts";
-import { contains, fileTools } from "./paths.ts";
+import { entries } from "../entrypoints.ts";
 import { capabilityNames, matches, matchingRule, readOnlyBlockedTools, type Capability, type Policy } from "./config.ts";
+import { contains, fileTools } from "./paths.ts";
 
 const resources = new Set(["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource"]);
 
@@ -21,7 +21,7 @@ function selectors(name: string, info?: ToolInfo, input?: Record<string, unknown
   else if (resources.has(name) || path === "builtin:mcp")
     aliases.push("mcp:" + (typeof input?.server === "string" ? input.server.trim() : ""));
   if (!path) return aliases.length ? aliases : ["plugin:unknown"];
-  if (path.startsWith("builtin:") || path === "<inline:sandbox>" || path === childGuardPath) return aliases;
+  if (path.startsWith("builtin:") || path === "<inline:sandbox>" || path === entries.guard) return aliases;
   // A plugin can provide MCP-shaped tools. Keep both sources in the decision.
   const stem = basename(path, extname(path));
   const parent = dirname(path);

@@ -2,18 +2,18 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { entries } from "../entrypoints.ts";
+import { workspacePreferences } from "../launcher/preferences.ts";
 import { requiredChildren } from "./child-extensions.ts";
-import { configureProxy, modeSwitcher, sessionModes } from "./mode-switch.ts";
-import { workspacePreferences } from "./preferences.ts";
 import { guard, sessionPolicy, startup } from "./guard.ts";
+import { configureProxy, modeSwitcher, sessionModes } from "./mode-switch.ts";
 
 // Foreground pi-subagents children are separate SDK sessions. The package
 // provides a public hook for requiring an extension even with extensions: [].
 function protectChildren(pi: ExtensionAPI, root: string) {
   const load = createRequire(join(root, "package.json"));
-  const modulePath = fileURLToPath(new URL("./child-extensions.js", import.meta.url));
+  const modulePath = entries.childExtensions;
   pi.events.emit("pi-token-budget:installation:v1", { configure: { subagents: { modulePath } } });
   let registration: { dispose(): void } | undefined;
   function dispose() {

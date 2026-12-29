@@ -1,4 +1,4 @@
-import { fileURLToPath } from "node:url";
+import { entries } from "../entrypoints.ts";
 
 interface ChildExtension {
   id: string;
@@ -6,7 +6,6 @@ interface ChildExtension {
 }
 
 const pending = new Map<string, readonly ChildExtension[]>();
-export const childGuardPath = fileURLToPath(new URL("./guard.js", import.meta.url));
 
 // pi-token-budget accepts a module implementing the pi-subagents public API.
 // File extensions start before the inline guard, which owns the one real registration.
@@ -25,7 +24,7 @@ export function requiredChildren(sessionId: string) {
   return {
     sessionId,
     extensions: [
-      { id: "pi-sandbox", path: childGuardPath },
+      { id: "pi-sandbox", path: entries.guard },
       ...(pending.get(sessionId) ?? []),
     ],
     requireForAllRunners: true,

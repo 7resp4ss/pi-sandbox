@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { project } from "./support.mjs";
+import { fixtures, project } from "../support.mjs";
 
 function shellProject(t) {
   const { cwd, root, agent, run } = project(t);
-  copyFileSync(join(import.meta.dirname, "fixtures/scenario.ts"), join(cwd, "scenario.ts"));
+  copyFileSync(join(fixtures, "scenario.ts"), join(cwd, "scenario.ts"));
   mkdirSync(join(cwd, "protected"));
   writeFileSync(join(agent, "sandbox.json"), JSON.stringify({ filesystem: { denyWrite: ["protected"] } }));
   async function batch(commands, flags = []) {

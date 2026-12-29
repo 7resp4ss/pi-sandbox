@@ -3,14 +3,14 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFi
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
-import { project } from "./support.mjs";
+import { fixtures, project } from "../support.mjs";
 
 function review(t, mode) {
   const { root, cwd, agent, run } = project(t);
   const reference = join(root, "reference");
   const output = join(root, "output");
   const extension = join(root, "fixture.ts");
-  copyFileSync(join(import.meta.dirname, "fixtures/scenario.ts"), extension);
+  copyFileSync(join(fixtures, "scenario.ts"), extension);
   for (const dir of [
     reference,
     output,

@@ -2,15 +2,15 @@ import assert from "node:assert/strict";
 import { symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { commandLine } from "../dist/bootstrap.js";
-import { childGuardPath } from "../dist/child-extensions.js";
-import { forMode, parseConfig, parseOptions } from "../dist/config.js";
-import standalone, { decide, install } from "../dist/extension.js";
-import { decisions, inspectTools } from "../dist/tool-policy.js";
-import { project } from "./support.mjs";
+import { commandLine } from "../../dist/launcher/bootstrap.js";
+import { entries } from "../../dist/entrypoints.js";
+import { forMode, parseConfig, parseOptions } from "../../dist/policy/config.js";
+import standalone, { decide, install } from "../../dist/extension.js";
+import { decisions, inspectTools } from "../../dist/policy/tools.js";
+import { project } from "../support.mjs";
 
 test("only explicit leading sandbox flags affect permissions or host configuration", () => {
-  const entry = join(import.meta.dirname, "../dist/extension.js");
+  const entry = join(import.meta.dirname, "../../dist/extension.js");
   const literal = [
     "--",
     "--sandbox",
@@ -214,7 +214,7 @@ test("read-only integration support is confined to the selected package and regi
     const policy = parseConfig({ mode: "read-only", extensions, tools: rules });
     return decisions(pi, { ...policy, budgetChild })(name, {});
   };
-  assert.equal(check("read", childGuardPath), "allow");
+  assert.equal(check("read", entries.guard), "allow");
   assert.equal(check("read", "/other/guard.js"), "deny");
   assert.equal(check("read", "/other/guard.js", { readOnlyHint: true }, { deny: ["plugin:*"] }), "deny");
   assert.equal(check("mcp__lab__query", "/other/bridge.ts", { readOnlyHint: true },

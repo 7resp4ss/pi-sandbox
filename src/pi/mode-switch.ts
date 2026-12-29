@@ -3,7 +3,7 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { EnvHttpProxyAgent, setGlobalDispatcher } from "undici";
-import type { Mode, Policy } from "./config.ts";
+import type { Mode, Policy } from "../policy/config.ts";
 
 export type SwitchMode = (mode: Mode, ctx: ExtensionCommandContext) => Promise<void>;
 

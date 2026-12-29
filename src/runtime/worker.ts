@@ -2,11 +2,11 @@ import { spawnSync } from "node:child_process";
 import { accessSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ExtensionToolContext, ToolResultEvent } from "@earendil-works/pi-coding-agent";
+import { readOnlyBlockedTools, type Policy } from "../policy/config.ts";
+import { fileRule, fileTools } from "../policy/paths.ts";
 import { readActivity } from "./activity.ts";
-import { readOnlyBlockedTools, type Policy } from "./config.ts";
-import { fileRule, fileTools } from "./paths.ts";
+import type { Reply, Request } from "./client.ts";
 import { observeShell } from "./shell.ts";
-import type { Reply, Request } from "./tool-client.ts";
 
 function expectDenied(attempt: () => void) {
   try { attempt(); } catch (e) {
@@ -35,7 +35,7 @@ if (!process.send) {
     console.log(tool + " · " + (binary ?? "missing " + helpers.join(" or ")));
   }
 } else {
-  const { builtins } = await import("./tool-client.ts");
+  const { builtins } = await import("./client.ts");
   const { createLocalBashOperations } = await import("@earendil-works/pi-coding-agent");
   const tools = new Map(builtins(policy.workspace).map((tool) => [tool.name, tool]));
   const shell = createLocalBashOperations();
