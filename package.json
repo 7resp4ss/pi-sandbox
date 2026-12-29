@@ -1,14 +1,19 @@
 {
   "name": "@7resp4ss/pi-sandbox",
   "version": "0.4.0",
-  "description": "Live read-only, workspace-write and unrestricted modes for Pi tools, with OS isolation for built-ins and configurable MCP and extension permissions.",
+  "description": "Sandbox for the Pi coding agent. Switch permissions live, isolate shell and file tools, and control MCP servers and extensions by capability.",
   "license": "MIT",
   "type": "module",
   "keywords": [
     "pi-package",
     "pi-extension",
-    "sandbox",
     "pi",
+    "pi-coding-agent",
+    "sandbox",
+    "mcp",
+    "permissions",
+    "filesystem",
+    "network",
     "security"
   ],
   "repository": {

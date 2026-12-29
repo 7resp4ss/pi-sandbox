@@ -31,7 +31,21 @@ Use Pi’s Node.js CLI with Node.js 22.21 or later in the 22.x series, or Node.j
 - **macOS** uses the built-in `sandbox-exec`.
 - **Linux** requires `bubblewrap`, `socat`, unprivileged user namespaces and seccomp.
 
-From the root of this repository, build and register the extension.
+Install [@7resp4ss/pi-sandbox](https://pi.dev/packages/@7resp4ss/pi-sandbox) from npm and start Pi in your project.
+
+```bash
+pi install npm:@7resp4ss/pi-sandbox
+cd /path/to/project
+pi --sandbox-doctor
+pi
+```
+
+**Upgrading from 0.1.x** — Review your permissions before starting a session. Version 0.4 reads `~/.pi/agent/sandbox.json` and uses the [configuration](#configuration) below. Recreate any restrictions you used in `~/.pi/agent/extensions/sandbox.json` or `.pi/sandbox.json`. Pi starts in workspace-write mode by default.
+
+<details>
+<summary>Install from a local checkout</summary>
+
+From the repository root, build and register the extension. Keep the checkout in place so Pi can load it.
 
 ```bash
 npm ci --ignore-scripts
@@ -39,13 +53,7 @@ npm run build
 pi install "$PWD"
 ```
 
-Pi loads the extension from this directory. Keep it in place and open a project to get started.
-
-```bash
-cd /path/to/project
-pi --sandbox-doctor
-pi
-```
+</details>
 
 Look for `Sandbox self-check passed` and your project path. Pi starts in `w` by default. To choose a mode at launch, put `--sandbox` before other Pi arguments.
 
