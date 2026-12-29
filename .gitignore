@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.tsbuildinfo
+artifacts/
+*.tgz
+*.tgz.sha256
+*.log
+.DS_Store
+.env
+.env.*
+/.npmrc
+/.pi/
+/AGENTS.md

@@ -1,0 +1,14 @@
+{
+  "mode": "workspace-write",
+  "extensions": ["npm:pi-subagents"],
+  "tools": {
+    "ask": [
+      "subagent",
+      "subagent_workflow",
+      "subagent_resume",
+      "subagent_child_command",
+      "subagent_agent_edit"
+    ],
+    "deny": ["subagent_schedule"]
+  }
+}

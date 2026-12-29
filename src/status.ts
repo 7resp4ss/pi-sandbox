@@ -1,0 +1,145 @@
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { decide, type Policy } from "./config.ts";
+import { summary, type Snapshot } from "./activity.ts";
+import type { SwitchMode } from "./mode-switch.ts";
+import { clean, review } from "./review.ts";
+import { dataPath } from "./paths.ts";
+import { decisions } from "./tool-policy.ts";
+
+export const missing = "No OS sandbox. Start the Node.js Pi CLI with the pi-sandbox extension enabled.";
+
+export function updateStatus(ctx: ExtensionContext, policy?: Policy) {
+  const host = policy?.mode === "yolo";
+  const mode = !policy ? "NOT ACTIVE" : policy.mode === "read-only" ? "r" :
+    policy.mode === "workspace-write" ? "w" : "YOLO ⚠";
+  // Keep the warning visible in compact footers.
+  const status = host && policy?.distribution === "custom" ? mode : "sandbox · " + mode;
+  const color = !policy ? "error" : host ? "warning" : undefined;
+  ctx.ui.setStatus("sandbox", color && ctx.mode === "tui" ? ctx.ui.theme.fg(color, status) : status);
+}
+
+function shell(policy: Policy) {
+  if (policy.mode === "read-only") return "Disabled";
+  if (policy.mode === "yolo") return "Host access";
+  const rule = decide(policy.tools, "bash");
+  if (rule === "deny") return "Disabled by policy";
+  return "Sandboxed" + (rule === "ask" ? " · Approval required" : "");
+}
+
+// Keep the default view independent of project size, path length and tool count.
+export function overview(policy: Policy, active: string[]) {
+  const host = policy.mode === "yolo";
+  const files = host ? "Host access" : policy.mode === "read-only" ? "Read only · cwd + /tmp" : "Writable · cwd + /tmp";
+  const domains = policy.allowedDomains.length;
+  const network = host ? "Host access" : policy.noNetwork ? "Disabled" :
+    domains ? domains + " allowlist " + (domains === 1 ? "entry" : "entries") : "No extra domains";
+  const inactive = !active.includes("bash") && (host || (policy.mode !== "read-only" && decide(policy.tools, "bash") !== "deny"));
+  return [
+    "sandbox · " + (host ? "YOLO ⚠" : policy.mode),
+    "  Files    " + files,
+    "  Shell    " + shell(policy) + (inactive ? " · Agent tool off" : ""),
+    "  Network  " + network,
+  ].join("\n");
+}
+
+function list(items: string[]) {
+  return items.map(clean).join(", ") || "none";
+}
+
+// Give the agent actionable limits without injecting the diagnostic inventory.
+export function guidance(policy: Policy) {
+  if (policy.mode === "yolo") return "YOLO: all enabled tools run outside sandbox file and network rules.";
+  const extra = (path: string) => path !== policy.workspace && path !== dataPath("/tmp");
+  const read = policy.read.filter(extra);
+  const write = policy.mode === "read-only" ? [] : policy.write.filter(extra);
+  return [
+    "Sandbox " + policy.mode + " in " + clean(policy.workspace) + " and /tmp.",
+    policy.mode === "read-only" ? "Pi shell commands and file edits are disabled." : "Bash: " + shell(policy),
+    "Protect .env*, .git and .pi. Tool network allowlist: " + list(policy.allowedDomains),
+    ...(policy.deniedDomains.length ? ["Network denied: " + list(policy.deniedDomains)] : []),
+    ...(read.length ? ["Extra reads: " + list(read)] : []),
+    ...(write.length ? ["Extra writes: " + list(write)] : []),
+    ...(process.platform === "linux" ? ["Writes to hidden sandbox paths may be temporary."] : []),
+  ].join("\n");
+}
+
+export function describe(policy: Policy) {
+  const hosts = Object.entries(policy.modelHosts ?? {}).map(([id, host]) => id + " (" + host + ")");
+  return [
+    ...(policy.mode === "yolo" ? ["Sandbox yolo in " + clean(policy.workspace)] : []),
+    guidance(policy),
+    "Extensions and local MCP servers run on the host. Tool rules apply to Pi calls.",
+    hosts.length ? "Model credentials held by host: " + list(hosts) : "Model key: none",
+    ...(policy.skippedProviders?.length ? ["Unavailable providers: " + list(policy.skippedProviders)] : []),
+    "Sessions: " + clean(policy.sessions ?? "temporary"),
+    "Policy extensions: " + list(policy.extensions),
+    ...(policy.mode === "yolo" ? [] : [
+      "Hidden paths: " + list(policy.hidden.map((path) => local(policy, path))),
+      "Write protected: " + list(policy.protected.map((path) => local(policy, path))),
+      "Tool rules: " + clean(JSON.stringify(policy.tools)),
+    ]),
+  ].join("\n");
+}
+
+function local(policy: Policy, path: string) {
+  return path.startsWith(policy.workspace + "/") ? "." + path.slice(policy.workspace.length) : path;
+}
+
+function details(pi: ExtensionAPI, policy: Policy, snapshot?: Snapshot) {
+  const groups = { allow: [] as string[], ask: [] as string[], deny: [] as string[] };
+  const action = decisions(pi, policy);
+  for (const name of pi.getActiveTools()) {
+    groups[action(name)].push(clean(name));
+  }
+  return [
+    describe(policy),
+    ...Object.entries(groups).filter(([, names]) => names.length)
+      .map(([action, names]) => "Active · " + action + " → " + names.sort().join(", ")),
+    "Session activity (best effort): " + (snapshot ? summary(snapshot) || "none recorded" : "unavailable"),
+  ].join("\n");
+}
+
+export function registerSandbox(
+  pi: ExtensionAPI, policy?: Policy, activity?: () => Snapshot | undefined, switchMode?: SwitchMode,
+) {
+  const choices = [
+    { value: "r", mode: "read-only", description: "Read only" },
+    { value: "w", mode: "workspace-write", description: "Workspace write" },
+    { value: "yolo", mode: "yolo", description: "All tools unrestricted" },
+  ] as const;
+  pi.registerCommand("sandbox", {
+    description: "Show permissions or switch mode",
+    getArgumentCompletions: (prefix) => [
+      ...choices
+        .filter(({ mode }) => switchMode && policy && (mode !== "yolo" || !policy.noNetwork))
+        .map(({ mode, value, description }) => ({
+          value, label: value, description: description + (mode === policy?.mode ? " · current" : ""),
+        })),
+      { value: "details", label: "details", description: "Full permissions" },
+    ].filter(({ value }) => value.startsWith(prefix)),
+    handler: async (args, ctx) => {
+      if (!policy) return ctx.ui.notify(missing, "error");
+      const option = args.trim();
+      if (!option) return ctx.ui.notify(overview(policy, pi.getActiveTools()), "info");
+      if (option === "details") {
+        const text = details(pi, policy, activity?.());
+        if (ctx.mode === "tui") await review(ctx, "Sandbox details", text);
+        else ctx.ui.notify(text, "info");
+        return;
+      }
+      const mode = choices.find((item) => option === item.value || option === item.mode)?.mode;
+      if (!mode) return ctx.ui.notify("Use /sandbox r, w, yolo or details.", "warning");
+      if (mode === policy.mode) return ctx.ui.notify("Sandbox already in " + mode + " mode.", "info");
+      if (!switchMode || ctx.mode !== "tui")
+        return ctx.ui.notify("Switching requires the main interactive terminal.", "warning");
+      if (mode === "yolo" && policy.noNetwork)
+        return ctx.ui.notify("Cannot enable yolo with --no-network.", "warning");
+      try {
+        await switchMode(mode, ctx);
+        updateStatus(ctx, policy);
+      } catch (error) {
+        ctx.ui.notify("Sandbox switch failed. " + String(error), "error");
+      }
+    },
+  });
+}

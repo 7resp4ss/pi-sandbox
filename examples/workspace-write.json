@@ -1,0 +1,7 @@
+{
+  "mode": "workspace-write",
+  "tools": {
+    "default": "ask",
+    "allow": ["read", "ls", "find", "grep", "write", "edit"]
+  }
+}

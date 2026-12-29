@@ -1,0 +1,60 @@
+{
+  "name": "@7resp4ss/pi-sandbox",
+  "version": "0.4.0",
+  "description": "Live read-only, workspace-write and unrestricted modes for Pi tools, with OS isolation for built-ins and configurable MCP and extension permissions.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "sandbox",
+    "pi",
+    "security"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/7resp4ss/pi-sandbox.git"
+  },
+  "engines": {
+    "node": "^22.21.0 || >=24.5.0"
+  },
+  "bin": {
+    "pi-sandbox": "dist/cli.js"
+  },
+  "pi": {
+    "extensions": [
+      "./dist/extension.js"
+    ]
+  },
+  "files": [
+    "dist/*.js",
+    "examples/read-only.json",
+    "examples/workspace-write.json",
+    "examples/subagents.json"
+  ],
+  "scripts": {
+    "build": "tsc && node -e \"for(const name of ['cli', 'inside']) require('node:fs').chmodSync('dist/'+name+'.js', 0o755)\"",
+    "test": "node --test test/*.test.mjs",
+    "check": "npm run build && npm test",
+    "prepack": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && npm run build"
+  },
+  "dependencies": {
+    "@anthropic-ai/sandbox-runtime": "0.0.84",
+    "@earendil-works/pi-ai": "1.12.0",
+    "@earendil-works/pi-coding-agent": "1.12.0",
+    "@earendil-works/pi-tui": "1.12.0",
+    "undici": "8.12.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "pi-subagents": "0.91.0",
+    "pi-token-budget": "2.0.3",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "@anthropic-ai/sandbox-runtime": {
+      "zod@<4.6.6": "4.6.7"
+    }
+  }
+}

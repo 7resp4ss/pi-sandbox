@@ -1,0 +1,7 @@
+{
+  "mode": "read-only",
+  "tools": {
+    "default": "deny",
+    "allow": ["read", "ls", "find", "grep"]
+  }
+}
