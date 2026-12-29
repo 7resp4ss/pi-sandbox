@@ -9,10 +9,10 @@ Switch modes in Pi’s main terminal. The main agent and native Pi subagents sha
 | Command | Built-in file tools | Shell | MCP and extension tools |
 | --- | --- | --- | --- |
 | `/sandbox r` | Read the project and `/tmp` | Disabled | Read-only tools and guarded subagents |
-| `/sandbox w` (default) | Read and write the project and `/tmp` | Sandboxed | Follow tool rules |
+| `/sandbox w` (default) | Read and write the project and `/tmp` | Sandboxed | Apply capabilities and tool rules |
 | `/sandbox yolo` | Host user access | Host user access | Bypass tool rules |
 
-The footer shows the active mode. Use `/sandbox` for a summary or `/sandbox details` to inspect paths, network access, providers and tool rules.
+The footer shows the active mode. Use `/sandbox` for a summary or `/sandbox details` to see paths, providers and why each active tool is allowed, requires approval or is blocked.
 
 **Changes apply to the next tool call.** Running commands and background processes keep the permissions they started with. The shell setting also covers `!`, `!!` and RPC Bash.
 
@@ -61,7 +61,7 @@ Use `/model` to switch between configured providers. Press Ctrl+S in the model p
 
 Customize the defaults in `~/.pi/agent/sandbox.json` or select a policy with `pi --sandbox-config /path/to/policy.json`. Set `mode` to `read-only` or `workspace-write`. YOLO requires an explicit grant at launch or in the terminal.
 
-This policy lets Pi edit the project and reach the npm registry. It protects secrets and the lockfile, marks Git status as read-only, asks before a push and blocks the deployment extension.
+Pi loads the policy at startup. Declare capabilities once and change modes during the session. This example lets both restricted modes read GitHub issues. In `w`, Pi can also create an issue after confirmation. Repository deletion stays blocked.
 
 ```json
 {
@@ -71,12 +71,17 @@ This policy lets Pi edit the project and reach the npm registry. It protects sec
     "denyWrite": ["package-lock.json"]
   },
   "network": {
-    "allowedDomains": ["registry.npmjs.org:443"]
+    "allowedDomains": ["api.github.com:443"],
+    "allowedTools": ["mcp:github"]
   },
   "tools": {
-    "readOnly": ["mcp__git__status"],
-    "ask": ["mcp__git__push"],
-    "deny": ["plugin:deploy"]
+    "capabilities": {
+      "mcp:github": ["network"],
+      "mcp__github__get_issue": ["read"],
+      "mcp__github__create_issue": ["remoteWrite"],
+      "mcp__github__delete_repository": ["remoteWrite", "destructive"]
+    },
+    "deny": ["mcp__github__delete_repository"]
   }
 }
 ```
@@ -86,15 +91,34 @@ This policy lets Pi edit the project and reach the npm registry. It protects sec
 - The project is the directory where you start Pi. `/tmp` is the shared system directory, also available as `/private/tmp` on macOS.
 - Use `filesystem.allowRead` and `filesystem.allowWrite` to grant access to additional existing paths. Write grants include read access and apply in `w`. Relative paths resolve inside the project.
 - In `r` and `w`, file tools hide `.env` and `.env.*` and protect `.git` and `.pi` from writes. Linux shell protections use paths discovered at startup. Restart Pi after adding sensitive files. Use explicit rules for sensitive paths under `/tmp`.
-- Sandboxed tools start with an empty network allowlist. Add hosts or host-port pairs to `network.allowedDomains`. Entries in `network.deniedDomains` take priority. Model access is enabled separately through `network.model`.
+- `network.allowedDomains` grants destinations to sandboxed tools and clients using the sandbox proxy. Add hosts or host-port pairs. Entries in `network.deniedDomains` take priority.
+- `network.allowedTools` authorizes Pi to call trusted MCP and extension tools marked `network`. Use the same selectors as tool rules. This grant leaves the proxy allowlist unchanged. A plugin connecting directly from the host controls its own destinations.
+- `network.model` controls model access independently.
 
-### Tool rules
+### Tool capabilities
 
 Pi reads MCP servers from your profile’s `mcp.json`. Use `--no-mcp` to skip Pi’s built-in MCP connections or `--no-approve` to skip project-local resources. List trusted extensions in `sandbox.json` under `extensions` using paths or installed packages such as `npm:pi-subagents`.
 
-- In `r`, Pi accepts tools marked `readOnlyHint: true`, supported integration queries and guarded subagents. Use `tools.readOnly` for trusted tools without annotations. An explicit `readOnlyHint: false` or `destructiveHint: true` always blocks a tool in `r`.
-- In `w`, tools marked `destructiveHint: true` require approval by default. Add a matching `allow` rule to run them automatically.
-- In both modes, Pi checks `deny`, `ask`, `allow` and `default` in that order. The default is `allow`. Each approval covers one call, including the full command for Bash.
+All matching entries in `tools.capabilities` add up. For example, `get_issue` above needs both `read` and `network`. Each capability must pass the current mode’s checks.
+
+| Capability | `r` | `w` with default rules |
+| --- | --- | --- |
+| `read` | Allow | Allow |
+| `write` | Block | Allow |
+| `exec` | Block | Allow sandboxed shells, ask for host tools |
+| `network` | Require a read-only operation and a network grant | Require a network grant |
+| `remoteWrite` | Block | Ask |
+| `destructive` | Block | Ask |
+
+Pi recognizes its built-in tools, supported integration queries and guarded subagents. The selected `pi-web-access` adapter uses the proxy domain grant for web queries. For other network tools, declare `network` alongside the operation they perform.
+
+`readOnlyHint: true` and the existing `tools.readOnly` list supply `read`. A tool marked `readOnlyHint: false` stays blocked in `r`. A `destructiveHint: true` annotation adds `destructive`. Unclassified tools are blocked in `r` and follow tool rules in `w`.
+
+### Tool rules
+
+Within the mode and network limits, Pi checks `tools.deny`, `tools.ask`, `tools.allow` and `tools.default` in order. The default is `allow`. To automate issue creation in `w`, add `"allow": ["mcp__github__create_issue"]` under `tools`. A matching `ask` or `deny` takes priority.
+
+Each approval covers one call, including the full command for Bash. Calls that require approval are blocked when no interactive UI is available.
 
 | Rule | Matches |
 | --- | --- |

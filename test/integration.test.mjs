@@ -47,10 +47,10 @@ test("a custom profile in read-only mode retains authorized research and hides d
   ].join("\n"));
   writeFileSync(join(cwd, "batch.json"), JSON.stringify([["web_search", {}], ["extra_files", {}]]));
   writeFileSync(join(agent, "sandbox.json"), JSON.stringify({
-    network: { model: false, allowedDomains: [domain] },
+    network: { model: false, allowedDomains: [domain], allowedTools: ["plugin:research"] },
     tools: {
       default: "deny", allow: ["web_search", "read", "extra_*"], deny: ["extra_f*"], ask: ["grep"],
-      readOnly: ["web_search"],
+      capabilities: { web_search: ["read", "network"] },
     },
   }));
   const args = ["--read-only", "--", "-e", "./scenario.ts", "-e", "./research.ts", ...invocation.slice(0, -1), "SHELL_BATCH_FIXTURE"];
@@ -61,7 +61,7 @@ test("a custom profile in read-only mode retains authorized research and hides d
   for (const tool of ["extra_files", "subagent", "write", "bash"]) assert.ok(!online.tools.includes(tool));
   const offline = JSON.parse((await profile(["--no-network", ...args])).stdout);
   assert.ok(!offline.tools.includes("web_search"));
-  assert.match(offline.rows[0].text, /denied tool web_search/);
+  assert.match(offline.rows[0].text, /denied tool web_search .*network disabled/);
   assert.equal(hits, 1);
 });
 
@@ -180,7 +180,7 @@ for (const readOnly of [false, true]) {
       assert.equal(report.hostAuth, false);
       assert.equal(report.shared, true);
       assert.equal(report.nested, true);
-      assert.equal(report.nestedShell, readOnly ? "Sandbox denied tool bash in read-only mode" : "nested");
+      assert.equal(report.nestedShell, readOnly ? "Sandbox denied tool bash in read-only mode · exec disabled" : "nested");
       assert.equal(report.write, !readOnly);
       assert.equal(report.childLocal, !readOnly);
       assert.equal(results.write.error, readOnly);
@@ -271,7 +271,7 @@ test("pi-subagents loads the sandbox hook in its independent foreground SDK sess
 });
 
 test("pi-subagents loads both the guard and token-budget in the same foreground child", async (t) => {
-  const { cwd, profile } = project(t);
+  const { cwd, agent, profile } = project(t);
   copyFileSync(scenario, join(cwd, "scenario.ts"));
   writeFileSync(join(cwd, "child-input"), "child-read-ok");
   const result = await profile([
@@ -293,6 +293,17 @@ test("pi-subagents loads both the guard and token-budget in the same foreground 
   assert.match(readOnly.stdout, /child-read-ok/);
   assert.match(readOnly.stdout, /Tool bash not found/);
   assert.equal(existsSync(join(cwd, "checked-child")), false);
+  writeFileSync(join(agent, "sandbox.json"), JSON.stringify({
+    tools: { capabilities: { "plugin:pi-token-budget": ["network"] }, allow: ["*"] },
+    network: { allowedTools: ["plugin:pi-token-budget"] },
+  }));
+  const offline = await profile([
+    "--read-only", "--no-network", "--", "-e", "./scenario.ts",
+    ...invocation.slice(0, -1), "PARENT_TOOL_CHECK",
+  ]);
+  assert.match(offline.stdout, /Tool get_context_remaining not found/);
+  assert.match(offline.stdout, /child-read-ok/);
+  assert.doesNotMatch(offline.stdout, /Agent name: \/root\/agent_/);
 });
 
 test("the doctor runs an OS check, does not import extensions and ignores project policy", async (t) => {

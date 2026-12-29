@@ -26,7 +26,9 @@ test("switching restores the trusted grants and preserves explicit denials", () 
   assert.deepEqual(write.network.allowedDomains, ["example.org"]);
   assert.deepEqual(write.tools.deny, ["edit"]);
   assert.deepEqual(write.tools.ask, ["bash"]);
-  assert.deepEqual(forMode(config, "yolo", "custom").tools, { default: "allow", deny: [], ask: [], allow: [], readOnly: [] });
+  assert.deepEqual(forMode(config, "yolo", "custom").tools, {
+    default: "allow", deny: [], ask: [], allow: [], readOnly: [], capabilities: {},
+  });
   assert.deepEqual(forMode(config, "read-only", "pi").network.allowedDomains, ["example.org"]);
   assert.deepEqual(forMode(config, "read-only", "custom"), read);
 });
@@ -147,11 +149,12 @@ test("/sandbox changes only the interactive parent and treats the current mode a
     on() {},
     registerCommand: (_, definition) => { command = definition; },
     getActiveTools: () => ["read", "bash"],
+    getAllTools: () => ["read", "bash"].map((name) => ({ name, sourceInfo: { path: "<inline:sandbox>" } })),
   };
   const ctx = { mode: "tui", ui: { notify: (message) => notices.push(message) } };
   const policy = {
     ...parseOptions([], "/nonexistent-agent").config,
-    workspace: "/project", write: [], read: [], hidden: [], protected: [], allowedDomains: [], deniedDomains: [],
+    workspace: "/project", write: [], read: [], hidden: [], protected: [],
   };
   install(pi, policy);
   assert.deepEqual(command.getArgumentCompletions("").map((option) => option.value), ["details"]);
@@ -164,7 +167,7 @@ test("/sandbox changes only the interactive parent and treats the current mode a
   ]);
   assert.match(command.getArgumentCompletions("w")[0].description, /current/);
   await command.handler("details", { ...ctx, mode: "rpc" });
-  assert.match(notices.pop(), /Sandbox workspace-write in \/project[\s\S]+Active · allow → bash, read/);
+  assert.match(notices.pop(), /Sandbox workspace-write in \/project[\s\S]+Active · allow → bash · exec\nActive · allow → read · read/);
   await command.handler("off", ctx);
   assert.match(notices.pop(), /Use \/sandbox r/);
   await command.handler("w", ctx);
@@ -186,7 +189,7 @@ test("overview stays at four lines and distinguishes active tools, tool rules an
   const { config } = parseOptions(["--ask-tool", "bash"], "/nonexistent-agent");
   const policy = {
     ...config, read: ["/data"], write: ["/project", "/export"], hidden: Array(200).fill("/project/.env"),
-    allowedDomains: ["one.invalid", "two.invalid"],
+    network: { ...config.network, allowedDomains: ["one.invalid", "two.invalid"] },
   };
   const workspace = overview(policy, ["read"]);
   assert.equal(workspace.split("\n").length, 4);
@@ -216,6 +219,29 @@ test("the YOLO warning fits in a compact footer", () => {
   updateStatus(ctx, { ...policy, mode: "yolo" });
   updateStatus(ctx, { ...policy, mode: "yolo", distribution: "pi" });
   assert.deepEqual(statuses, ["sandbox · w", "YOLO ⚠", "sandbox · YOLO ⚠"]);
+});
+
+test("shell capability checks agree across the summary, interactive commands and agent calls", async () => {
+  const { config } = parseOptions([], "/nonexistent-agent");
+  config.tools.capabilities.bash = ["network"];
+  config.network.allowedTools.push("*");
+  const events = {};
+  install({
+    on: (name, handler) => { events[name] = handler; }, registerCommand() {},
+    getAllTools: () => [{ name: "bash", sourceInfo: { path: "<inline:sandbox>" } }],
+  }, config);
+  const status = overview(config, ["bash"]);
+  assert.equal(status.split("\n").length, 4);
+  assert.match(status, /Disabled by policy/);
+  assert.match(status, /1 tool grant/);
+  const input = { command: "pwd" };
+  const { result } = await events.user_bash(input, {});
+  const denied = await events.tool_call({ toolName: "bash", input }, {});
+  assert.equal(result.output, denied.reason);
+  assert.match(denied.reason, /requires network.allowedDomains/);
+  config.network.allowedDomains.push("example.org");
+  assert.match(overview(config, ["bash"]), /Sandboxed/);
+  assert.equal(await events.tool_call({ toolName: "bash", input }, {}), undefined);
 });
 
 test("child registration isolates sessions and disposes only its own recovery entry on reload", () => {

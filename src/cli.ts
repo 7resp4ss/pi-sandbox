@@ -86,8 +86,7 @@ export async function run(args: string[], launcher?: LauncherProfile) {
   const allowedDomains = [...new Set(config.network.allowedDomains)];
   const policy: Policy = {
     ...access,
-    allowedDomains,
-    deniedDomains: config.network.deniedDomains,
+    network: { ...config.network, allowedDomains },
     modelHosts: Object.fromEntries(models.targets.map(({ id, endpoint }) => [id, endpoint.host])),
     skippedProviders: models.skipped,
     tools: config.tools,
@@ -129,7 +128,7 @@ export async function run(args: string[], launcher?: LauncherProfile) {
       ...(policy.modelHosts["openai-codex"] && { transport: "sse" }),
     }));
     if (models.targets.length) {
-      relay = await startRelay(models, policy.deniedDomains);
+      relay = await startRelay(models, policy.network.deniedDomains);
       writeFileSync(join(profile, "models.json"), JSON.stringify({ providers: relay.providers }));
     }
     writeFileSync(join(profile, "auth.json"), JSON.stringify(relay?.auth ?? {}));
@@ -154,7 +153,7 @@ export async function run(args: string[], launcher?: LauncherProfile) {
       filesystem: filesystem(access, home, control, helpers),
       network: {
         allowedDomains,
-        deniedDomains: policy.deniedDomains,
+        deniedDomains: policy.network.deniedDomains,
         strictAllowlist: true,
       },
     });

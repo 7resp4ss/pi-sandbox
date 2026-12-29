@@ -9,8 +9,10 @@ import { project } from "./support.mjs";
 function fixture(t) {
   const p = project(t);
   copyFileSync(join(import.meta.dirname, "fixtures/scenario.ts"), join(p.cwd, "scenario.ts"));
-  const batch = async (mode, calls, tools = {}, flags = []) => {
-    writeFileSync(join(p.agent, "sandbox.json"), JSON.stringify({ network: { model: false }, tools, extensions: ["./scenario.ts"] }));
+  const batch = async (mode, calls, tools = {}, flags = [], network = {}) => {
+    writeFileSync(join(p.agent, "sandbox.json"), JSON.stringify({
+      network: { model: false, ...network }, tools, extensions: ["./scenario.ts"],
+    }));
     writeFileSync(join(p.cwd, "batch.json"), JSON.stringify(calls));
     const { stdout } = await p.run([mode, "--", "--no-session", "--provider", "scripted", "--model", "probe", ...flags, "-p", "SHELL_BATCH_FIXTURE"]);
     return JSON.parse(stdout);
@@ -60,6 +62,65 @@ test("real /tmp is readable in r, writable in w, and cannot redirect file tools 
       assert.equal(readFileSync(outside, "utf8"), "outside-edit");
     }
   }
+});
+
+test("MCP and plugin capabilities apply to declarations, direct calls and codemode", async (t) => {
+  const { agent, root, batch } = fixture(t);
+  const log = join(root, "calls");
+  const config = { command: process.execPath, args: [join(import.meta.dirname, "fixtures/mcp.mjs"), log], exposure: "direct" };
+  writeFileSync(join(agent, "mcp.json"), JSON.stringify({ mcpServers: { "dev-lab": config } }));
+  const query = "mcp__dev_lab__unmarked";
+  const update = "mcp__dev_lab__update";
+  const calls = [
+    [query, {}], [update, {}], ["extra_nested", {}],
+    ["codemode", { code: "text(await tools." + query + "({}))" }],
+  ];
+  const capabilities = {
+    "mcp:dev-lab": ["network"], [query]: ["read"], [update]: ["remoteWrite"], "plugin:scenario": ["write"],
+  };
+  const network = { allowedDomains: ["unrelated.invalid"], allowedTools: ["mcp:dev-lab"] };
+  const flags = ["--tools", "+codemode"];
+  const blocked = await batch("--read-only", calls, { capabilities, allow: ["*"] }, flags, {
+    ...network, allowedTools: ["mcp:other"],
+  });
+  for (const name of [query, update, "extra_nested"]) assert.ok(!blocked.tools.includes(name));
+  for (const i of [0, 3]) assert.match(blocked.rows[i].text, /requires network.allowedTools/);
+  assert.match(blocked.rows[1].text, /remoteWrite disabled/);
+  assert.match(blocked.rows[2].text, /write disabled/);
+  assert.equal(existsSync(log), false);
+
+  const read = await batch("--read-only", calls, { capabilities }, flags, network);
+  assert.ok(read.tools.includes(query) && !read.tools.includes(update));
+  for (const i of [0, 3]) assert.match(read.rows[i].text, /pong/);
+  assert.equal(readFileSync(log, "utf8"), "unmarked\nunmarked\n");
+  const write = await batch("--workspace-write", calls.slice(1, 3), { capabilities }, [], network);
+  assert.match(write.rows[0].text, /requires interactive approval/);
+  assert.equal(write.rows[1].text, "nested");
+  assert.equal(readFileSync(log, "utf8"), "unmarked\nunmarked\n");
+  const allowed = await batch("--workspace-write", [calls[1]], { capabilities, allow: [update] }, [], network);
+  assert.match(allowed.rows[0].text, /pong/);
+  const host = await batch("--yolo", [calls[1]], { capabilities, deny: ["mcp:*"] });
+  assert.match(host.rows[0].text, /pong/);
+  assert.equal(readFileSync(log, "utf8"), "unmarked\nunmarked\nupdate\nupdate\n");
+});
+
+test("shared resource listings check every server without combining their network grants", async (t) => {
+  const { agent, root, batch } = fixture(t);
+  const server = (name) => ({
+    command: process.execPath, args: [join(import.meta.dirname, "fixtures/mcp.mjs"), join(root, name)], exposure: "direct",
+  });
+  writeFileSync(join(agent, "mcp.json"), JSON.stringify({ mcpServers: { first: server("one"), second: server("two") } }));
+  const list = "list_mcp_resources";
+  const result = await batch("--read-only", [
+    [list, {}], [list, { server: " " }], [list, { server: "first" }], [list, { server: "second" }],
+  ], { capabilities: { "mcp:first": ["network"], "mcp:second": ["network"] }, allow: ["*"] }, [], {
+    allowedTools: ["mcp:first"],
+  });
+  assert.ok(result.tools.includes(list));
+  for (const i of [0, 1, 3]) assert.match(result.rows[i].text, /requires network.allowedTools/);
+  assert.match(result.rows[2].text, /lab:\/\/notes/);
+  assert.equal(readFileSync(join(root, "one"), "utf8"), "list\n");
+  assert.equal(existsSync(join(root, "two")), false);
 });
 
 test("a host Pi profile inside shared /tmp stays private from file tools and Bash", async (t) => {

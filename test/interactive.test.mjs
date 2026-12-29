@@ -319,7 +319,8 @@ test("80-column status stays compact and details scroll without cluttering chat"
   assert.match(details, /Esc close/);
   tmux("send-keys", "-t", "test", "PageDown", "PageDown", "PageDown");
   const bottom = await waitFor("Session activity", 1);
-  assert.match(bottom, /Active · deny → bash, edit/);
+  assert.match(bottom, /Active · deny → bash · exec · tools.deny/);
+  assert.match(bottom, /Active · deny → edit · read \+ write · tools.deny/);
   tmux("send-keys", "-t", "test", "Escape");
   await delay(150);
   enter("/sandbox yolo");
@@ -366,7 +367,10 @@ test("an 80x24 sandbox approval keeps the decision visible and requires review o
 });
 
 test("r, yolo and w affect the next nested call during an active turn without changing PID", interactive, async (t) => {
-  const { tmux, root, cwd, reports, waitFor, quit } = launch(t);
+  const { tmux, root, cwd, reports, waitFor, quit } = launch(t, [], ["--workspace-write"], "regular", (_, config) => {
+    config.tools.capabilities = { extra_nested: ["write"] };
+    return ["--provider", "scripted", "--model", "probe"];
+  });
   const enter = (text) => tmux("send-keys", "-t", "test", text, "Enter");
   const marker = async (name) => {
     const file = join(cwd, name);
@@ -389,7 +393,8 @@ test("r, yolo and w affect the next nested call during an active turn without ch
     }
     await waitFor("sandbox · " + (mode === "yolo" ? "YOLO" : mode), 1, "footer");
     writeFileSync(join(cwd, "release-" + mode), "");
-    assert.deepEqual(JSON.parse(await marker("finished-" + mode)), [mode === "r", mode !== "yolo", mode === "r"]);
+    const restricted = mode === "r";
+    assert.deepEqual(JSON.parse(await marker("finished-" + mode)), [restricted, mode !== "yolo", restricted, restricted]);
     assert.equal(existsSync(join(cwd, "local-" + mode)), mode !== "r");
     assert.equal(existsSync(join(cwd, "shell-" + mode)), mode !== "r");
     assert.equal(existsSync(join(root, "outside-" + mode)), mode === "yolo");

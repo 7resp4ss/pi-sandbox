@@ -1,10 +1,10 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { decide, type Policy } from "./config.ts";
+import type { Policy } from "./config.ts";
 import { summary, type Snapshot } from "./activity.ts";
 import type { SwitchMode } from "./mode-switch.ts";
 import { clean, review } from "./review.ts";
 import { dataPath } from "./paths.ts";
-import { decisions } from "./tool-policy.ts";
+import { inspectTools, shellDecision } from "./tool-policy.ts";
 
 export const missing = "No OS sandbox. Start the Node.js Pi CLI with the pi-sandbox extension enabled.";
 
@@ -18,10 +18,9 @@ export function updateStatus(ctx: ExtensionContext, policy?: Policy) {
   ctx.ui.setStatus("sandbox", color && ctx.mode === "tui" ? ctx.ui.theme.fg(color, status) : status);
 }
 
-function shell(policy: Policy) {
+function shell(policy: Policy, rule = shellDecision(policy).action) {
   if (policy.mode === "read-only") return "Disabled";
   if (policy.mode === "yolo") return "Host access";
-  const rule = decide(policy.tools, "bash");
   if (rule === "deny") return "Disabled by policy";
   return "Sandboxed" + (rule === "ask" ? " · Approval required" : "");
 }
@@ -30,15 +29,18 @@ function shell(policy: Policy) {
 export function overview(policy: Policy, active: string[]) {
   const host = policy.mode === "yolo";
   const files = host ? "Host access" : policy.mode === "read-only" ? "Read only · cwd + /tmp" : "Writable · cwd + /tmp";
-  const domains = policy.allowedDomains.length;
+  const domains = policy.network.allowedDomains.length;
+  const grants = policy.network.allowedTools.length;
   const network = host ? "Host access" : policy.noNetwork ? "Disabled" :
     domains ? domains + " allowlist " + (domains === 1 ? "entry" : "entries") : "No extra domains";
-  const inactive = !active.includes("bash") && (host || (policy.mode !== "read-only" && decide(policy.tools, "bash") !== "deny"));
+  const extra = !host && !policy.noNetwork && grants ? " · " + grants + " tool " + (grants === 1 ? "grant" : "grants") : "";
+  const rule = shellDecision(policy).action;
+  const inactive = !active.includes("bash") && rule !== "deny";
   return [
     "sandbox · " + (host ? "YOLO ⚠" : policy.mode),
     "  Files    " + files,
-    "  Shell    " + shell(policy) + (inactive ? " · Agent tool off" : ""),
-    "  Network  " + network,
+    "  Shell    " + shell(policy, rule) + (inactive ? " · Agent tool off" : ""),
+    "  Network  " + network + extra,
   ].join("\n");
 }
 
@@ -55,8 +57,8 @@ export function guidance(policy: Policy) {
   return [
     "Sandbox " + policy.mode + " in " + clean(policy.workspace) + " and /tmp.",
     policy.mode === "read-only" ? "Pi shell commands and file edits are disabled." : "Bash: " + shell(policy),
-    "Protect .env*, .git and .pi. Tool network allowlist: " + list(policy.allowedDomains),
-    ...(policy.deniedDomains.length ? ["Network denied: " + list(policy.deniedDomains)] : []),
+    "Protect .env*, .git and .pi. Tool network allowlist: " + list(policy.network.allowedDomains) + " (sandbox proxy).",
+    ...(policy.network.deniedDomains.length ? ["Network denied: " + list(policy.network.deniedDomains)] : []),
     ...(read.length ? ["Extra reads: " + list(read)] : []),
     ...(write.length ? ["Extra writes: " + list(write)] : []),
     ...(process.platform === "linux" ? ["Writes to hidden sandbox paths may be temporary."] : []),
@@ -76,6 +78,7 @@ export function describe(policy: Policy) {
     ...(policy.mode === "yolo" ? [] : [
       "Hidden paths: " + list(policy.hidden.map((path) => local(policy, path))),
       "Write protected: " + list(policy.protected.map((path) => local(policy, path))),
+      "Network tool grants: " + list(policy.network.allowedTools),
       "Tool rules: " + clean(JSON.stringify(policy.tools)),
     ]),
   ].join("\n");
@@ -86,15 +89,19 @@ function local(policy: Policy, path: string) {
 }
 
 function details(pi: ExtensionAPI, policy: Policy, snapshot?: Snapshot) {
-  const groups = { allow: [] as string[], ask: [] as string[], deny: [] as string[] };
-  const action = decisions(pi, policy);
-  for (const name of pi.getActiveTools()) {
-    groups[action(name)].push(clean(name));
+  const groups = { allow: new Map<string, string[]>(), ask: new Map<string, string[]>(), deny: new Map<string, string[]>() };
+  const inspect = inspectTools(pi, policy);
+  for (const name of pi.getActiveTools().toSorted()) {
+    const { action, capabilities, reason } = inspect(name);
+    const label = [capabilities.join(" + "), reason].filter(Boolean).join(" · ");
+    const group = groups[action];
+    if (!group.has(label)) group.set(label, []);
+    group.get(label)!.push(clean(name));
   }
   return [
     describe(policy),
-    ...Object.entries(groups).filter(([, names]) => names.length)
-      .map(([action, names]) => "Active · " + action + " → " + names.sort().join(", ")),
+    ...Object.entries(groups).flatMap(([action, group]) => Array.from(group, ([label, names]) =>
+      "Active · " + action + " → " + names.join(", ") + (label ? " · " + label : ""))),
     "Session activity (best effort): " + (snapshot ? summary(snapshot) || "none recorded" : "unavailable"),
   ].join("\n");
 }

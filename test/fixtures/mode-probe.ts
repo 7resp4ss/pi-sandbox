@@ -22,7 +22,8 @@ export default function observe(pi: ExtensionAPI) {
           results.push(result.isError);
         }
         const shell = await ctx.executeTool("bash", { command: "printf ok > shell-" + name });
-        writeFileSync("finished-" + name, JSON.stringify([...results, shell.isError]));
+        const plugin = await ctx.executeTool("extra_nested", {});
+        writeFileSync("finished-" + name, JSON.stringify([...results, shell.isError, plugin.isError]));
       }
       return { content: [{ type: "text", text: "SWITCHES_COMPLETE" }], details: {} };
     }
@@ -41,7 +42,7 @@ export default function observe(pi: ExtensionAPI) {
       budget,
       mode: policy.mode,
       launcherChannel: process.connected === true,
-      network: policy.allowedDomains,
+      network: policy.network.allowedDomains,
       deny: policy.tools.deny,
       model: ctx.model?.id,
       tools: pi.getActiveTools().sort(),

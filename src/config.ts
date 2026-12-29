@@ -9,15 +9,16 @@ const value = z
   .max(4096)
   .regex(/^[^\0\r\n]+$/);
 const strings = z.array(value).max(128).default([]);
-const patterns = z
-  .array(
-    z
-      .string()
-      .max(200)
-      .regex(/^[^\s*\x00-\x1f]+\*?$|^\*$/),
-  )
-  .max(256)
-  .default([]);
+const pattern = z.string().max(200).regex(/^[^\s*\x00-\x1f]+\*?$|^\*$/);
+const patterns = z.array(pattern).max(256).default([]);
+const capability = z.enum(["read", "write", "exec", "network", "remoteWrite", "destructive"]);
+export const capabilityNames = capability.options;
+// Zod silently drops __proto__ from records. Never discard a policy entry.
+const capabilities = z.unknown()
+  .refine((raw) => raw == null || !Object.hasOwn(raw, "__proto__"), "Invalid tool selector")
+  .pipe(z.record(pattern, z.array(capability).min(1).max(capability.options.length)))
+  .refine((rules) => Object.keys(rules).length <= 256, "At most 256 capability rules")
+  .default({});
 const decision = z.enum(["allow", "ask", "deny"]);
 const schema = z.strictObject({
   mode: z.enum(["read-only", "workspace-write"]).default("workspace-write"),
@@ -34,6 +35,7 @@ const schema = z.strictObject({
       model: z.boolean().default(true),
       allowedDomains: strings,
       deniedDomains: strings,
+      allowedTools: patterns,
     })
     .prefault({}),
   tools: z
@@ -43,12 +45,14 @@ const schema = z.strictObject({
       ask: patterns,
       deny: patterns,
       readOnly: patterns,
+      capabilities,
     })
     .prefault({}),
   extensions: strings,
 });
 
 export type Config = z.infer<typeof schema>;
+export type Capability = z.infer<typeof capability>;
 export type ToolRules = Config["tools"];
 // Only an explicit startup flag or interactive confirmation can authorize YOLO.
 export type Mode = Config["mode"] | "yolo";
@@ -63,8 +67,7 @@ export interface Policy {
   write: string[];
   hidden: string[];
   protected: string[];
-  allowedDomains: string[];
-  deniedDomains: string[];
+  network: Config["network"];
   tools: ToolRules;
   modelHosts: Record<string, string>;
   skippedProviders: string[];
@@ -78,11 +81,14 @@ export function matches(patterns: string[], name: string, aliases: string[]) {
   return patterns.some((p) => names.some((id) => p.endsWith("*") ? id.startsWith(p.slice(0, -1)) : p === id));
 }
 
-export function decide(rules: ToolRules, name: string, aliases: string[] = []) {
+export function matchingRule(rules: ToolRules, name: string, aliases: string[]) {
   for (const action of ["deny", "ask", "allow"] as const) {
     if (matches(rules[action], name, aliases)) return action;
   }
-  return rules.default;
+}
+
+export function decide(rules: ToolRules, name: string, aliases: string[] = []) {
+  return matchingRule(rules, name, aliases) ?? rules.default;
 }
 
 export function expandPath(path: string, cwd = process.cwd()): string {
@@ -201,6 +207,7 @@ export function parseOptions(args: string[], agentDir: string) {
   if (noNetwork) {
     config.network.model = false;
     config.network.allowedDomains = [];
+    config.network.allowedTools = [];
   }
   config.tools.ask.push(...ask);
   config.tools.deny.push(...deny);

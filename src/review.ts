@@ -20,15 +20,16 @@ function preview(name: string, input: Record<string, unknown>) {
   return lines(JSON.stringify(input, null, 2));
 }
 
-export function approve(ctx: ExtensionContext, name: string, body: string) {
+export function approve(ctx: ExtensionContext, name: string, body: string, warning?: string) {
   let title = "Allow " + clean(name) + " once?";
   // Keep the existing prompt and serialized arguments for RPC clients.
   if (ctx.mode !== "tui") {
     if (name === "bash") title = "Allow the entire bash command once?";
     return ctx.ui.confirm(title, clean(body), { timeout: 60_000, signal: ctx.signal });
   }
-  if (name === "bash") title = "Run in sandbox?";
-  return review(ctx, title, preview(name, JSON.parse(body)), true);
+  if (name === "bash" && !warning) title = "Run in sandbox?";
+  const text = preview(name, JSON.parse(body));
+  return review(ctx, title, warning ? warning + "\n" + text : text, true);
 }
 
 // Long details and approvals share a viewport. Keep the action line visible

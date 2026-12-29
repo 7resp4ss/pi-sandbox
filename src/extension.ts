@@ -3,7 +3,7 @@ import { decide, type Policy } from "./config.ts";
 import type { SwitchMode } from "./mode-switch.ts";
 import { summary, type Activity, type Snapshot } from "./activity.ts";
 import type { Dispatch } from "./tool-client.ts";
-import { decisions } from "./tool-policy.ts";
+import { decisions, inspectTools, shellDecision } from "./tool-policy.ts";
 import { fileRule, fileTools } from "./paths.ts";
 import { bootstrap } from "./bootstrap.ts";
 import { approve } from "./review.ts";
@@ -22,21 +22,23 @@ export function install(
   let previous: Activity | undefined;
   // Pi may dispatch parallel calls. Never replace another call's dialog.
   let queue = Promise.resolve();
-  async function blocked(current: Policy, name: string, input: Record<string, unknown>, ctx: ExtensionContext) {
+  async function blocked(current: Policy, name: string, input: Record<string, unknown>, ctx: ExtensionContext, shell: boolean) {
     const mode = current.mode;
     if (mode === "yolo") return;
-    const action = decisions(pi, current)(name, input);
+    const decision = shell ? shellDecision(current) : inspectTools(pi, current)(name, input ?? {});
+    const { action, warning } = decision;
     if (action === "deny") {
       const reason = mode === "read-only" ? " in read-only mode" : "";
-      return "Sandbox denied tool " + name + reason;
+      return "Sandbox denied tool " + name + reason + " · " + decision.reason;
     }
     const check = fileTools.has(name);
     const reason = check ? await fileRule(current, name, input, ctx.cwd) : undefined;
     if (reason || action === "allow") return reason;
-    if (!ctx.hasUI) return "Sandbox requires interactive approval for " + name;
+    if (!ctx.hasUI)
+      return "Sandbox requires interactive approval for " + name + " · " + (warning || decision.reason);
     const body = JSON.stringify(input);
     if (body.length > 3000) return "Sandbox approval requires shorter arguments (max 3000 characters)";
-    const pending = queue.then(() => policy?.mode === mode ? approve(ctx, name, body) : false);
+    const pending = queue.then(() => policy?.mode === mode ? approve(ctx, name, body, warning) : false);
     queue = pending.then(
       () => {},
       () => {},
@@ -48,13 +50,13 @@ export function install(
 
   // Pi reports thrown hook errors and may continue execution. Always return
   // an explicit denial if the launcher disappears or a session is replaced.
-  async function permission(name: string, input: Record<string, unknown>, ctx: ExtensionContext) {
+  async function permission(name: string, input: Record<string, unknown>, ctx: ExtensionContext, shell = false) {
     try {
       if (!policy) return { reason: missing };
       // Resolve the live getter once for all path and policy checks, then
       // verify the session again after any asynchronous work.
       const current = { ...policy };
-      const reason = await blocked(current, name, input, ctx);
+      const reason = await blocked(current, name, input, ctx, shell);
       if (reason) return { reason };
       if (current.mode !== policy.mode) return { reason: "Sandbox mode changed. Retry the tool call." };
       return { mode: current.mode };
@@ -122,7 +124,7 @@ export function install(
     };
   });
   pi.on("user_bash", async (event, ctx) => {
-    const { mode, reason } = await permission("bash", { command: event.command }, ctx);
+    const { mode, reason } = await permission("bash", { command: event.command }, ctx, true);
     if (!mode || !dispatch)
       return { result: { output: reason ?? "Sandbox shell unavailable", exitCode: 1, cancelled: false, truncated: false } };
     return { operations: dispatch.bash(mode) };
